@@ -45,6 +45,11 @@
     }
     button:hover:not(:disabled) { background: #eef8ef; border-color: #3bb34a; }
     button:disabled { opacity: .55; cursor: wait; }
+    button .method { display: block; font-size: 11px; color: #6b7a72; font-family: Consolas, "Courier New", monospace; margin-top: 2px; }
+    button .method:empty { display: none; }
+    .lang { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 4px; margin-bottom: -16px; }
+    .lang button { padding: 5px 12px; font-size: 13px; }
+    .lang button.active { background: #3bb34a; border-color: #3bb34a; color: #fff; }
     details { font-size: 13px; color: #5b6a62; }
     details summary { cursor: pointer; margin-bottom: 6px; }
     .response-block { display: flex; flex-direction: column; height: 100%; }
@@ -67,36 +72,40 @@
 </head>
 <body>
   <main class="page">
+    <div class="lang">
+      <button type="button" data-lang="ru">RU</button>
+      <button type="button" data-lang="en">EN</button>
+    </div>
     <section class="controls">
       <div class="group">
         <input id="idInstance" type="text" placeholder="idInstance" autocomplete="off">
         <input id="apiTokenInstance" type="password" placeholder="ApiTokenInstance" autocomplete="off">
         <details>
-          <summary>apiUrl (необязательно)</summary>
+          <summary data-i18n="apiUrlHint">apiUrl (необязательно)</summary>
           <input id="apiUrl" type="text" value="https://api.green-api.com" placeholder="https://api.green-api.com">
         </details>
       </div>
 
       <div class="group">
-        <button data-method="getSettings">getSettings</button>
-        <button data-method="getStateInstance">getStateInstance</button>
+        <button data-method="getSettings"><span class="title"></span><span class="method"></span></button>
+        <button data-method="getStateInstance"><span class="title"></span><span class="method"></span></button>
       </div>
 
       <div class="group">
         <input id="msgPhone" type="text" placeholder="77771234567" inputmode="numeric">
-        <textarea id="msgText" class="message" placeholder="Hello World!"></textarea>
-        <button data-method="sendMessage">sendMessage</button>
+        <textarea id="msgText" class="message" data-i18n-placeholder="msgPlaceholder"></textarea>
+        <button data-method="sendMessage"><span class="title"></span><span class="method"></span></button>
       </div>
 
       <div class="group">
         <input id="filePhone" type="text" placeholder="77771234567" inputmode="numeric">
         <input id="fileUrl" type="text" placeholder="https://my.site.com/img/horse.png">
-        <button data-method="sendFileByUrl">sendFileByUrl</button>
+        <button data-method="sendFileByUrl"><span class="title"></span><span class="method"></span></button>
       </div>
     </section>
 
     <section class="response-block">
-      <label for="response">Ответ:</label>
+      <label for="response" data-i18n="response">Ответ:</label>
       <textarea id="response" readonly></textarea>
     </section>
   </main>
@@ -104,6 +113,62 @@
   <script>
     const $ = (id) => document.getElementById(id);
     const output = $('response');
+
+    const i18n = {
+      ru: {
+        pageTitle: 'GREEN-API — тестовая страница',
+        apiUrlHint: 'apiUrl (необязательно)',
+        response: 'Ответ:',
+        msgPlaceholder: 'Привет, мир!',
+        getSettings: 'Получить настройки',
+        getStateInstance: 'Состояние инстанса',
+        sendMessage: 'Отправить сообщение',
+        sendFileByUrl: 'Отправить файл по ссылке',
+        errCreds: 'Заполните idInstance и ApiTokenInstance',
+        errPhone: 'Укажите номер телефона',
+        errUrlBad: 'Некорректная ссылка на файл',
+        errText: 'Введите текст сообщения',
+        errUrl: 'Укажите ссылку на файл',
+        error: 'Ошибка',
+        running: 'Выполняется',
+        netError: 'Сетевая ошибка',
+        netHint: 'Проверьте apiUrl и подключение к интернету.'
+      },
+      en: {
+        pageTitle: 'GREEN-API — test page',
+        apiUrlHint: 'apiUrl (optional)',
+        response: 'Response:',
+        msgPlaceholder: 'Hello World!',
+        errCreds: 'Fill in idInstance and ApiTokenInstance',
+        errPhone: 'Enter a phone number',
+        errUrlBad: 'Invalid file URL',
+        errText: 'Enter the message text',
+        errUrl: 'Enter the file URL',
+        error: 'Error',
+        running: 'Running',
+        netError: 'Network error',
+        netHint: 'Check apiUrl and your internet connection.'
+      }
+    };
+    let lang = 'ru';
+    try { if (localStorage.getItem('lang') === 'en') lang = 'en'; } catch {}
+    const t = (key) => i18n[lang][key] || key;
+
+    function applyLang(newLang) {
+      lang = newLang;
+      try { localStorage.setItem('lang', lang); } catch {}
+      document.documentElement.lang = lang;
+      document.title = t('pageTitle');
+      document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+      document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => { el.placeholder = t(el.dataset.i18nPlaceholder); });
+      document.querySelectorAll('button[data-method]').forEach((btn) => {
+        const m = btn.dataset.method;
+        // RU: русское название + имя метода мелко; EN: только имя метода, как на макете
+        btn.querySelector('.title').textContent = lang === 'ru' ? i18n.ru[m] : m;
+        btn.querySelector('.method').textContent = lang === 'ru' ? m : '';
+      });
+      document.querySelectorAll('button[data-lang]').forEach((b) => b.classList.toggle('active', b.dataset.lang === lang));
+    }
 
     function show(data, isError = false) {
       output.classList.toggle('error', isError);
@@ -114,7 +179,7 @@
       const idInstance = $('idInstance').value.trim();
       const apiToken = $('apiTokenInstance').value.trim();
       const apiUrl = ($('apiUrl').value.trim() || 'https://api.green-api.com').replace(/\/+$/, '');
-      if (!idInstance || !apiToken) throw new Error('Заполните idInstance и ApiTokenInstance');
+      if (!idInstance || !apiToken) throw new Error(t('errCreds'));
       return { idInstance, apiToken, apiUrl };
     }
 
@@ -123,7 +188,7 @@
       const v = value.trim();
       if (v.includes('@')) return v;
       const digits = v.replace(/\D/g, '');
-      if (!digits) throw new Error('Укажите номер телефона');
+      if (!digits) throw new Error(t('errPhone'));
       return digits + '@c.us';
     }
 
@@ -132,7 +197,7 @@
         const name = new URL(url).pathname.split('/').pop();
         return name ? decodeURIComponent(name) : 'file';
       } catch {
-        throw new Error('Некорректная ссылка на файл');
+        throw new Error(t('errUrlBad'));
       }
     }
 
@@ -141,12 +206,12 @@
       getStateInstance: () => ({ httpMethod: 'GET' }),
       sendMessage: () => {
         const message = $('msgText').value;
-        if (!message.trim()) throw new Error('Введите текст сообщения');
+        if (!message.trim()) throw new Error(t('errText'));
         return { httpMethod: 'POST', body: { chatId: toChatId($('msgPhone').value), message } };
       },
       sendFileByUrl: () => {
         const urlFile = $('fileUrl').value.trim();
-        if (!urlFile) throw new Error('Укажите ссылку на файл');
+        if (!urlFile) throw new Error(t('errUrl'));
         return {
           httpMethod: 'POST',
           body: { chatId: toChatId($('filePhone').value), urlFile, fileName: fileNameFromUrl(urlFile) }
@@ -168,12 +233,12 @@
           }
         };
       } catch (e) {
-        show('Ошибка: ' + e.message, true);
+        show(t('error') + ': ' + e.message, true);
         return;
       }
 
       button.disabled = true;
-      show('Выполняется ' + name + '…');
+      show(t('running') + ' ' + name + '…');
       try {
         const res = await fetch(request.url, request.options);
         const text = await res.text();
@@ -185,7 +250,7 @@
           show({ status: res.status, error: data || res.statusText }, true);
         }
       } catch (e) {
-        show('Сетевая ошибка: ' + e.message + '\nПроверьте apiUrl и подключение к интернету.', true);
+        show(t('netError') + ': ' + e.message + '\n' + t('netHint'), true);
       } finally {
         button.disabled = false;
       }
@@ -194,6 +259,10 @@
     document.querySelectorAll('button[data-method]').forEach((btn) => {
       btn.addEventListener('click', () => callMethod(btn.dataset.method, btn));
     });
+    document.querySelectorAll('button[data-lang]').forEach((b) => {
+      b.addEventListener('click', () => applyLang(b.dataset.lang));
+    });
+    applyLang(lang);
   </script>
 </body>
 </html>
